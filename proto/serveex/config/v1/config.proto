@@ -1,0 +1,122 @@
+// Copyright 2026 Marek Dalewski
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+syntax = "proto3";
+
+package serveex.config.v1;
+
+import "google/protobuf/descriptor.proto";
+import "google/protobuf/duration.proto";
+
+extend google.protobuf.FieldOptions {
+  string usage = 0x737678; // 0x737678 - svx
+}
+
+message Config {
+  repeated string address = 1 [(usage) = "server bind address"];
+  string dir = 2 [(usage) = "path to directory to serve files from"];
+  string path = 3 [(usage) = "URL path where files should be available"];
+
+  oneof security {
+    bool allow_insecure = 10 [(usage) = "serve without TLS (non HTTPS)"];
+    bool check_forwarded_proto_header = 11 [(usage) = "serve without TLS (non HTTPS), but consult 'X-Forwarded-Proto' HTTP header when determining client connection method requiring HTTPS"];
+    Tls tls = 12 [(usage) = "TLS configuration"];
+  }
+  Auth auth = 13 [(usage) = "authentication configuration"];
+
+  bool check_real_ip_header = 21 [(usage) = "consult 'X-Real-IP' HTTP header when determining client IP"];
+  bool check_forwarded_for_header = 22 [(usage) = "consult 'X-Forwarded-For' HTTP header when determining client IP"];
+  repeated string allow_ip = 23 [(usage) = "allow only specified IP or CIDR"];
+  repeated string deny_ip = 24 [(usage) = "deny specified IP or CIDR"];
+
+  LogStderr log = 30 [(usage) = "configure default logging (stderr)"];
+  // LogFile log_file = 31 [(usage) = "configure file logging"];
+  bool log_headers = 32 [(usage) = "log HTTP headers"];
+  int32 log_headers_limit = 33 [(usage) = "size limit for single http header value"];
+
+  google.protobuf.Duration shutdown_timeout = 40;
+}
+
+message Tls {
+  oneof mode {
+    TlsSelfSigned self_signed = 1 [(usage) = "generate and use self-signed certificate and private key"];
+    TlsFiles external = 2 [(usage) = "use external TLS certificate and private key"];
+  }
+  bool log_cert = 10 [(usage) = "display TLS certificate"];
+  bool log_key = 11 [(usage) = "display private TLS key"];
+}
+
+message TlsSelfSigned {
+  string subject = 1 [(usage) = "subject and issuer name of the generated TLS certificate"];
+  repeated string dns_name = 2 [(usage) = "DNS name associated with the generated TLS certificate"];
+  repeated string ip_address = 3 [(usage) = "IP address associated with the generated TLS certificate"];
+  google.protobuf.Duration lifetime = 4 [(usage) = "configure how long the generated TLS certificate will be valid"];
+  oneof key_type {
+    TlsRsaKey rsa = 10 [(usage) = "configure RSA private TLS key"];
+    TlsEcdsaKey ecdsa = 11 [(usage) = "configure ECDSA private TLS key"];
+    TlsEd25519Key ed25519 = 12 [(usage) = "use ED25519 private TLS key"];
+  }
+}
+
+message TlsRsaKey {
+  uint32 key_size = 1 [(usage) = "size of the generated RSA private TLS key"];
+}
+
+message TlsEcdsaKey {
+  TlsEcdsaKeyCurve curve = 1 [(usage) = "curve used by the generated ECDSA private TLS key"];
+}
+
+message TlsEd25519Key {
+}
+
+enum TlsEcdsaKeyCurve {
+  TLS_ECDSA_KEY_CURVE_UNSPECIFIED = 0;
+  TLS_ECDSA_KEY_CURVE_P256 = 1;
+  TLS_ECDSA_KEY_CURVE_P384 = 2;
+  TLS_ECDSA_KEY_CURVE_P521 = 3;
+}
+
+message TlsFiles {
+  oneof cert_source {
+    string cert = 1 [(usage) = "TLS certificate"];
+    string cert_file = 2 [(usage) = "path to TLS certificate file"];
+  }
+  oneof key_source {
+    string key = 3 [(usage) = "private TLS key"];
+    string key_file = 4 [(usage) = "path to private TLS key file"];
+  }
+}
+
+message Auth {
+  bool dynamic_token = 1 [(usage) = "dynamically generate on startup and require authentication token"];
+  repeated string static_token = 2 [(usage) = "require specified authentication token"];
+  repeated string header_filter = 3 [(usage) = "HTTP header filter"];
+}
+
+message LogStderr {
+  string level = 1 [(usage) = "minimal level of logs to emit"];
+  repeated LogKind kind = 2 [(usage) = "kind of logs to emit"];
+}
+
+message LogFile {
+  string level = 1 [(usage) = "minimal level of logs to emit"];
+  repeated LogKind kind = 2 [(usage) = "kind of logs to emit"];
+  string path = 3 [(usage) = "path to output file"];
+}
+
+enum LogKind {
+  LOG_KIND_UNSPECIFIED = 0;
+  LOG_KIND_EVENT = 1;
+  LOG_KIND_ACCESS = 2;
+}
